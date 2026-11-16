@@ -1,0 +1,8 @@
+services:
+  web:
+    build: ../banking-platform-web
+    image: banking/web:local
+    ports: ["127.0.0.1:3000:8080"]
+    depends_on:
+      gateway:
+        condition: service_healthy

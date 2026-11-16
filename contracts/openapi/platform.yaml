@@ -1,0 +1,71 @@
+openapi: 3.0.3
+info:
+  title: Banking Platform Foundation
+  version: 0.1.0
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/v1/platform/gateway:
+    get:
+      operationId: gatewayMetadata
+      responses:
+        '200':
+          description: Foundation metadata; does not indicate business functionality readiness
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformMetadata'
+  /api/v1/platform/customer-service:
+    get:
+      operationId: customerserviceMetadata
+      responses:
+        '200':
+          description: Foundation metadata; does not indicate business functionality readiness
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformMetadata'
+  /api/v1/platform/banking-core:
+    get:
+      operationId: bankingcoreMetadata
+      responses:
+        '200':
+          description: Foundation metadata; does not indicate business functionality readiness
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformMetadata'
+  /api/v1/platform/notification-service:
+    get:
+      operationId: notificationserviceMetadata
+      responses:
+        '200':
+          description: Foundation metadata; does not indicate business functionality readiness
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformMetadata'
+  /api/v1/platform/reporting-service:
+    get:
+      operationId: reportingserviceMetadata
+      responses:
+        '200':
+          description: Foundation metadata; does not indicate business functionality readiness
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformMetadata'
+components:
+  schemas:
+    PlatformMetadata:
+      type: object
+      required: [service, version, stage]
+      properties:
+        service:
+          type: string
+          enum: [gateway, customer-service, banking-core, notification-service, reporting-service]
+        version:
+          type: string
+        stage:
+          type: string
+          enum: [foundation]

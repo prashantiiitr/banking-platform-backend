@@ -1,0 +1,27 @@
+# Phase 1 checkpoint — 17 November 2026
+
+## Verified
+
+- Maven reactor builds all five services; 20 HTTP/security tests pass.
+- Frontend type checking, 3 API-client tests and production build pass using Node 22.
+- Two Playwright tests pass: connected services and unavailable services.
+- All five service metadata routes passed through both localhost:8080 and localhost:3000.
+- PostgreSQL, Redis and Kafka containers reported healthy.
+- All application images built successfully. The final web-container update reported healthy.
+
+## Resume next session
+
+1. Run a single Compose update and recheck all container health and gateway smoke tests. Two overlapping updates during the previous session caused one stale-container error; the later web update succeeded. Verify the complete final state together.
+2. Complete Jenkins administrator setup, enroll a trusted build agent and run both Jenkinsfiles. The controller was started, but no Jenkins job execution has been verified.
+3. Verify remote GitHub pushes and CI status, then mark Phase 1 complete.
+
+No Firebase authentication, business transactions or cloud deployment is implemented yet. Dependency containers are ready for later integrations, not evidence that services use them already.
+
+Useful commands from the backend repository:
+
+```sh
+docker compose -f compose.yaml -f compose.web.yaml --profile infra up -d --wait
+docker compose -f compose.yaml -f compose.web.yaml --profile infra ps
+python3 scripts/smoke.py
+python3 scripts/smoke.py http://localhost:3000
+```
