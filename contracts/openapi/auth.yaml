@@ -1,0 +1,83 @@
+openapi: 3.0.3
+info:
+  title: Banking authentication
+  version: 0.2.0
+  description: Same-origin cookie sessions. Login and logout require a CSRF cookie and the token from GET /csrf. Authentication is disabled until Firebase is configured.
+servers:
+  - url: http://localhost:8080/api/v1/auth
+paths:
+  /csrf:
+    get:
+      operationId: getCsrfToken
+      responses:
+        '200':
+          description: Sets a CSRF cookie and returns its token; response must not be cached
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, headerName]
+                properties:
+                  token: { type: string }
+                  headerName: { type: string, enum: [X-XSRF-TOKEN] }
+  /session:
+    post:
+      operationId: startSession
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idToken]
+              properties:
+                idToken: { type: string, minLength: 1, maxLength: 16384 }
+      responses:
+        '204': { description: Sets a one-hour HttpOnly session cookie }
+        '400': { description: Missing or malformed token }
+        '401': { description: Invalid credentials or authentication older than five minutes }
+        '403': { description: Invalid CSRF token or unverified email }
+        '503': { description: Authentication is disabled or unavailable }
+  /me:
+    get:
+      operationId: currentUser
+      security:
+        - SessionCookie: []
+      responses:
+        '200':
+          description: Verified current identity; customer is the only role currently granted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [uid, email, emailVerified, role]
+                properties:
+                  uid: { type: string }
+                  email: { type: string, nullable: true }
+                  emailVerified: { type: boolean }
+                  role: { type: string, enum: [CUSTOMER] }
+        '401': { description: Missing, expired, revoked or invalid session }
+        '503': { description: Identity verification unavailable }
+  /logout:
+    post:
+      operationId: endSession
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '204': { description: Clears the browser cookie; does not revoke copied cookies on other devices }
+        '403': { description: Invalid or missing CSRF token }
+components:
+  parameters:
+    CsrfHeader:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      schema: { type: string }
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-banking_session
+      description: Secure production cookie; the explicit local profile uses banking_session over local HTTP.

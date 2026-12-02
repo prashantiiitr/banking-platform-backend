@@ -25,3 +25,15 @@ docker compose -f compose.yaml -f compose.web.yaml --profile infra ps
 python3 scripts/smoke.py
 python3 scripts/smoke.py http://localhost:3000
 ```
+
+## Coding update — 3 December 2026
+
+Infrastructure/Jenkins work deferred at the user's request. Authentication coding is on `feature/firebase-auth` in both repositories.
+
+- Backend reactor: 32 tests pass (20 foundation tests, 12 authentication/security tests).
+- Frontend: typecheck, 14 unit/contract tests, 5 Playwright tests and production build pass on Node 22.
+- Frontend npm audit reports zero vulnerabilities after pinning compatible Firebase peers and the patched gRPC transitive dependency.
+- Browser tests use intercepted server responses; Java HTTP tests inject a fake identity provider. The real Firebase adapter compiles, and real Firebase browser packages initialize together in a no-network contract test. No live Firebase account sign-in has been tested.
+- Both GitHub remotes still return Repository not found; no code was pushed.
+
+Next coding milestone: persistent customer/role mapping and service-level identity propagation, followed by onboarding. First connect a Firebase project for a real-provider acceptance check when account setup is convenient. Docker, Jenkins enrollment and cloud hosting remain deferred, not completed.

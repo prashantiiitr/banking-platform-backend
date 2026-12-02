@@ -1,20 +1,41 @@
 package dev.banking.gateway;
+
+import dev.banking.gateway.auth.*;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+
 @Configuration
 class SecurityConfiguration {
- @Bean
- UserDetailsService noLocalUsers() { return new InMemoryUserDetailsManager(); }
- @Bean
- SecurityFilterChain security(HttpSecurity http) throws Exception {
-  // No business endpoints are public. Firebase identity integration arrives in Phase 2.
-  return http.authorizeHttpRequests(auth -> auth
-   .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/api/v1/platform/**").permitAll()
-   .anyRequest().denyAll()).build();
- }
+    @Bean
+    UserDetailsService noLocalUsers() { return new InMemoryUserDetailsManager(); }
+
+    @Bean
+    SecurityFilterChain security(HttpSecurity http, IdentityProvider provider, SessionCookies cookies) throws Exception {
+        var csrf = new CookieCsrfTokenRepository();
+        csrf.setCookieCustomizer(cookie -> cookie.secure(cookies.secure()).httpOnly(true).sameSite("Strict").path("/"));
+        return http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .csrf(config -> config.csrfTokenRepository(csrf)
+                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
+                .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, error) -> {
+                    response.setStatus(request.getRequestURI().equals("/api/v1/auth/me") ? 401 : 403);
+                    response.setContentType("application/problem+json");
+                    response.setHeader("Cache-Control", "no-store");
+                    response.getWriter().write("{\"title\":\"Authentication required\",\"status\":" + response.getStatus() + "}");
+                }))
+                .addFilterBefore(new SessionAuthenticationFilter(provider, cookies), AnonymousAuthenticationFilter.class)
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/api/v1/platform/**", "/api/v1/auth/csrf").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/session", "/api/v1/auth/logout").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
+                        .anyRequest().denyAll()).build();
+    }
 }

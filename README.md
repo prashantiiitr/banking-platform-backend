@@ -1,6 +1,6 @@
 # Banking Platform Backend
 
-Phase 1 foundation: five Java microservices in a Maven monorepo. No customer data, authentication flows, banking transactions or cloud resources are implemented yet.
+Five Java microservices in a Maven monorepo. The gateway now includes Firebase-backed session endpoints; authentication is disabled until a project and credentials are configured. Customer persistence, banking transactions and cloud deployment are still pending. See [authentication](docs/authentication.md).
 
 ## Requirements
 
