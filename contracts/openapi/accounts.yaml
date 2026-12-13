@@ -1,0 +1,67 @@
+openapi: 3.0.3
+info:
+  title: Banking demo accounts
+  version: 0.1.0
+  description: Demo-only INR account opening and balance inquiry. No real money movement.
+servers:
+  - url: http://localhost:8080/api/v1/banking/accounts
+security:
+  - SessionCookie: []
+paths:
+  /me:
+    get:
+      operationId: getMyDemoAccount
+      responses:
+        '200':
+          description: Customer's own account and projected balance
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountSummary' }
+        '401': { description: Missing or invalid session }
+        '404': { description: No account has been opened }
+        '503': { description: Account storage is disabled or unavailable }
+    post:
+      operationId: openMyDemoAccount
+      description: Requires an active customer profile and approved simulated KYC. Creates at most one account per verified identity and posts a fixed synthetic INR 10,000 opening credit as one balanced journal.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Demo account created or safely returned after an idempotent retry
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountSummary' }
+        '401': { description: Missing or invalid session }
+        '403': { description: Verified email or approved simulated KYC is required }
+        '409': { description: Idempotency conflict }
+        '503': { description: Customer verification or account storage is unavailable }
+components:
+  parameters:
+    CsrfHeader:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      schema: { type: string }
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-banking_session
+      description: The explicit local profile uses banking_session over local HTTP.
+  schemas:
+    AccountSummary:
+      type: object
+      required: [id, reference, currency, status, bookedBalance, availableBalance, version, openedAt]
+      properties:
+        id: { type: string, format: uuid }
+        reference: { type: string, pattern: '^DEMO-[A-F0-9]{12}$' }
+        currency: { type: string, enum: [INR] }
+        status: { type: string, enum: [ACTIVE, FROZEN, CLOSED] }
+        bookedBalance: { type: string, pattern: '^\d+\.\d{2}$' }
+        availableBalance: { type: string, pattern: '^\d+\.\d{2}$' }
+        version: { type: integer, minimum: 0 }
+        openedAt: { type: string, format: date-time }

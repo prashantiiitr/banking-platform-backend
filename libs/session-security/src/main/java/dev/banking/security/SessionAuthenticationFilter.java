@@ -21,7 +21,8 @@ public class SessionAuthenticationFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         // Verify the original cookie on each protected service, never forwarded identity headers.
         return !(request.getRequestURI().equals("/api/v1/auth/me")
-                || request.getRequestURI().startsWith("/api/v1/customers/"));
+                || request.getRequestURI().startsWith("/api/v1/customers/")
+                || request.getRequestURI().startsWith("/api/v1/banking/"));
     }
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,

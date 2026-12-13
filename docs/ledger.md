@@ -1,0 +1,21 @@
+# Demo account and ledger
+
+Banking core owns the `banking` schema. Its first account flow is deliberately small: an active Firebase identity with approved simulated KYC can open one demo INR account. The flow posts a fixed synthetic credit of INR 10,000.00. It has no cash value and cannot be withdrawn, transferred, or used outside this demo.
+
+The opening transaction creates the customer liability account, the journal, two equal postings, the balance projections, the account row, and an audit event in one database transaction. The journal debits `SIMULATED_FUNDING_EXPENSE_INR` and credits the customer's liability ledger account. Ledger projections use debit-positive signed balances; the account API exposes the customer liability as a positive INR amount string. Amounts use PostgreSQL `NUMERIC(20,2)` and Java `BigDecimal`.
+
+Account opening requires a UUID `Idempotency-Key` plus CSRF protection. Calls for the same identity are serialized in the database. Retries with the same key return the prior result, and retries using a new key still return the one account allowed per identity. Banking core reads the original session cookie, verifies it independently, and calls the customer service's eligibility contract. Customer service returns eligibility only when its profile is active and simulated KYC status is `APPROVED`; an unavailable customer service fails the account-opening request closed.
+
+## Local configuration
+
+Account persistence is disabled by default. Start the local PostgreSQL container when you are ready to use it:
+
+```sh
+docker compose --profile infra up -d postgres
+```
+
+Set `BANKING_DATA_ENABLED=true`, `BANKING_DATABASE_URL`, `BANKING_DATABASE_USER`, and `BANKING_DATABASE_PASSWORD` for banking core. Configure `CUSTOMER_DATA_ENABLED=true` and the customer database settings as described in [customer profile setup](customer-profiles.md). For local processes, use `CUSTOMER_SERVICE_URL=http://localhost:8081`; when wiring the Compose network later, use `http://customer-service:8080`. Both services and the gateway also need the same Firebase project and credentials. Activate the `local` Spring profile for all three when using local HTTP.
+
+The local Compose database currently creates a single development user. For a hardened deployment, provision separate customer and banking database users with access only to their service schema, and keep migration privileges separate from runtime privileges. Keep the database and Firebase credentials outside Git.
+
+The account schema has no transfer, hold, freeze administration, reversal, reconciliation, or outbox API yet. The opening journal is immutable through the application API; database permission separation and PostgreSQL acceptance checks remain deployment work. Do not treat the demo credit as real funds or this service as production banking software.

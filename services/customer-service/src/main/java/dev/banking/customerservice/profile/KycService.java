@@ -29,6 +29,15 @@ public class KycService {
                 .optional().orElse(new KycStatus("NOT_STARTED", 0, 0, null, null, null));
     }
 
+    @Transactional(readOnly = true)
+    public void requireApproved(Identity identity) {
+        var profile = customerProfile(identity.uid());
+        String status = jdbc.sql("SELECT status FROM customers.kyc_cases WHERE customer_id = ?")
+                .param(profile.id()).query(String.class).optional()
+                .orElseThrow(() -> new ProfileFailure(403, "Approved simulated verification is required to open an account."));
+        if (!status.equals("APPROVED")) throw new ProfileFailure(403, "Approved simulated verification is required to open an account.");
+    }
+
     @Transactional
     public KycStatus submit(Identity identity, Long expectedVersion, boolean adult, boolean accurate, boolean consent) {
         if (!adult || !accurate || !consent) throw new ProfileFailure(400, "Confirm each declaration before submitting.");

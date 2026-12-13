@@ -38,6 +38,6 @@ Infrastructure/Jenkins work deferred at the user's request. Authentication codin
 
 ## Customer profile coding — 14 December 2026
 
-The `feature/customer-profiles` branch includes persistent profile and role tables, simulated KYC case and audit tables, customer API endpoints, independent customer-service session verification, gateway routing, and React profile and review screens. The KYC flow records declarations only as a submission event and does not collect identity documents. Verify actual PostgreSQL and Firebase integrations before treating those external dependencies as accepted. Privileged-role provisioning, accounts, balances and transfers remain future coding work.
+The `feature/customer-profiles` branch includes persistent profile and role tables, simulated KYC, an independently authenticated banking-core service, and a demo account opening journal. The opening credit is synthetic. Backend compilation with tests skipped, frontend typechecking, and OpenAPI YAML parsing passed for the current account slice; the test suites and live PostgreSQL/Firebase integrations still need acceptance. Transfers, holds, reversals, reconciliation and privileged-role provisioning remain future coding work.
 
 Next coding milestone: persistent customer/role mapping and service-level identity propagation, followed by onboarding. First connect a Firebase project for a real-provider acceptance check when account setup is convenient. Docker, Jenkins enrollment and cloud hosting remain deferred, not completed.

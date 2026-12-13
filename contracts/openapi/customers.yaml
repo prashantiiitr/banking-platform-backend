@@ -193,6 +193,23 @@ paths:
         '403': { description: Missing CSRF token or reviewer role }
         '409': { description: Case has already changed or been reviewed }
         '503': { description: Profile persistence is disabled or unavailable }
+  /me/eligibility:
+    get:
+      operationId: checkAccountOpeningEligibility
+      description: Internal service contract. Returns success only for an active profile with approved simulated KYC.
+      responses:
+        '200':
+          description: Customer is eligible to open the demo account
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [eligible]
+                properties:
+                  eligible: { type: boolean, enum: [true] }
+        '401': { description: Missing or invalid session }
+        '403': { description: Profile is not eligible }
+        '503': { description: Customer service is unavailable }
 components:
   parameters:
     CsrfHeader:
