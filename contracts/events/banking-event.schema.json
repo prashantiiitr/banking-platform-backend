@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://banking.example/contracts/events/banking-event.schema.json",
+  "title": "Banking event envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "eventType", "schemaVersion", "aggregateId", "aggregateVersion", "occurredAt", "correlationId", "payload"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "eventType": { "enum": ["ACCOUNT_OPENED", "TRANSFER_AWAITING_APPROVAL", "TRANSFER_COMPLETED", "TRANSFER_REJECTED", "LOAN_APPROVED", "LOAN_REJECTED", "LOAN_REPAYMENT_POSTED"] },
+    "schemaVersion": { "const": 1 },
+    "aggregateId": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "aggregateVersion": { "type": "integer", "minimum": 0 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "correlationId": { "type": "string", "format": "uuid" },
+    "payload": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["accountReference", "openingCredit", "currency"],
+          "properties": {
+            "accountReference": { "type": "string", "maxLength": 40 },
+            "openingCredit": { "$ref": "#/$defs/money" },
+            "currency": { "const": "INR" }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["transferId", "receiptReference", "amount", "currency", "status"],
+          "properties": {
+            "transferId": { "type": "string", "format": "uuid" },
+            "receiptReference": { "type": "string", "maxLength": 40 },
+            "amount": { "$ref": "#/$defs/money" },
+            "currency": { "const": "INR" },
+            "status": { "enum": ["PENDING_APPROVAL", "COMPLETED", "REJECTED"] }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["loanReference", "amount", "currency", "eventType"],
+          "properties": {
+            "loanReference": { "type": "string", "maxLength": 40 },
+            "amount": { "$ref": "#/$defs/money" },
+            "currency": { "const": "INR" },
+            "eventType": { "enum": ["LOAN_APPROVED", "LOAN_REJECTED", "LOAN_REPAYMENT_POSTED"] }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "money": { "type": "string", "pattern": "^[0-9]{1,18}\\.[0-9]{2}$" }
+  }
+}

@@ -1,0 +1,13 @@
+# Events, inboxes and Redis limits
+
+Banking core writes events into `banking.outbox_events` inside the same PostgreSQL transaction as the account, transfer, or loan state change. A scheduled relay claims due rows with `FOR UPDATE SKIP LOCKED`, leases them, and publishes the stored envelope to Kafka. PostgreSQL remains the durable source if the broker is unavailable. Delivery is at least once: a process crash after Kafka accepts an event but before the outbox row is marked sent can publish a duplicate.
+
+Notification and reporting consumers each store an event ID in their own schema in the same transaction as the local record or projection update. Repeated event IDs are ignored. Consumer failures receive four delayed retries, then go to `banking.dlq.v1`; malformed or unsupported schemas go directly to the DLQ. Outbox delivery retries use bounded exponential delay, and events that exceed the attempt limit are sent to the same DLQ. Operators will need a replay procedure before treating the DLQ as self-healing.
+
+Events use the versioned envelope in [banking-event.schema.json](../contracts/events/banking-event.schema.json). Payloads contain opaque account/transfer/loan references and decimal-string INR amounts; they exclude Firebase UIDs, names, emails, credentials, KYC data, and account ownership details. Consumers store only their own data and do not read banking-core tables.
+
+`BANKING_EVENTS_KAFKA_ENABLED=true` starts the outbox relay and consumer listeners. `BANKING_DATA_ENABLED`, `NOTIFICATION_EVENTS_ENABLED`, and `REPORTING_EVENTS_ENABLED` must also be enabled for their respective database roles/schemas. Set `KAFKA_BOOTSTRAP_SERVERS` and, for managed brokers, `KAFKA_SECURITY_PROTOCOL`, `KAFKA_SASL_MECHANISM`, and `KAFKA_SASL_JAAS_CONFIG` from private environment variables. The five planned topics remain bounded; topic creation and broker credentials are infrastructure setup deferred for later.
+
+The gateway can use `BANKING_RATE_LIMIT_ENABLED=true` and `REDIS_URL` for atomic one-minute Redis request limits. Buckets are keyed by the verified user ID when available, or by the TCP peer address for unauthenticated calls; forwarded IP headers are ignored. Transfer writes are limited more tightly than reads. If Redis is unavailable, reads continue, but writes receive 503 until request protection is restored. Logout bypasses Redis so a browser can always clear its cookie.
+
+Redis does not cache balances, permissions, KYC status, or other data where stale values could authorize or misstate financial activity. Read caching should be added only for a derived projection with a defined invalidation and refresh rule; Redis is never authoritative for balances or idempotency.
