@@ -9,7 +9,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 
-@RestControllerAdvice(assignableTypes = ProfileController.class)
+@RestControllerAdvice(assignableTypes = {ProfileController.class, KycController.class})
 class ProfileErrors {
     @ExceptionHandler(ProfileFailure.class)
     ResponseEntity<ProblemDetail> domain(ProfileFailure error) { return problem(error.status(), error.getMessage()); }

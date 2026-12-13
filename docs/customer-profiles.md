@@ -18,4 +18,8 @@ When profile storage is disabled, customer routes return 503. Once enabled, an a
 
 The administrator summary reads the current database role on each request. It returns only the customer count. Administrative role assignment and its operational approval process are intentionally not exposed as a self-service API; seed or manage privileged roles through a separately controlled database operation with audit and review.
 
-The migration uses PostgreSQL SQL. Automated profile integration tests run the same Flyway migration against H2 in PostgreSQL compatibility mode, so they do not replace acceptance testing against the actual PostgreSQL container. No KYC, beneficiary, account, balance, or transaction behavior is implemented by this profile slice.
+## Simulated KYC
+
+This verification flow records case submissions and review decisions only; it does not store the individual declaration values or verify their truth. Customers attest that they are at least 18, that their declarations are accurate, and consent to simulated checks. They must not enter government ID numbers or upload real documents. The customer can view the case and resubmit only when a reviewer requests more information. A compliance reviewer or administrator, determined from the database role table on each request, can approve, request more information, or reject a pending case. Case transitions use a version check, and every submission and review creates an audit event in the same transaction.
+
+The migration uses PostgreSQL SQL. Automated profile integration tests run the same Flyway migration against H2 in PostgreSQL compatibility mode, so they do not replace acceptance testing against the actual PostgreSQL container. No beneficiary, account, balance, or transaction behavior is implemented by these profile and simulated KYC slices.

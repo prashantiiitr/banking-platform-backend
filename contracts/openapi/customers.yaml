@@ -105,6 +105,94 @@ paths:
         '401': { description: Missing or invalid session }
         '403': { description: Current identity does not have the ADMIN role }
         '503': { description: Profile persistence is disabled or unavailable }
+  /kyc/me:
+    get:
+      operationId: getMySimulatedKycStatus
+      description: Returns the current user's simulated verification status. No document or government identifier is collected.
+      responses:
+        '200':
+          description: Current case status, or NOT_STARTED when no case exists
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerKycStatus' }
+        '401': { description: Missing or invalid session }
+        '404': { description: Customer profile must be completed first }
+        '503': { description: Profile persistence is disabled or unavailable }
+    post:
+      operationId: submitSimulatedKyc
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirmsAdult, confirmsInformationAccurate, consentsToSimulatedChecks]
+              additionalProperties: false
+              properties:
+                version: { type: integer, minimum: 0, description: Required only when resubmitting a case that needs information }
+                confirmsAdult: { type: boolean, enum: [true] }
+                confirmsInformationAccurate: { type: boolean, enum: [true] }
+                consentsToSimulatedChecks: { type: boolean, enum: [true] }
+      responses:
+        '200':
+          description: Case submitted or resubmitted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerKycStatus' }
+        '400': { description: Required declarations are missing or false }
+        '401': { description: Missing or invalid session }
+        '403': { description: Missing or invalid CSRF token }
+        '409': { description: Case already exists, is not resubmittable, or has changed }
+        '503': { description: Profile persistence is disabled or unavailable }
+  /kyc/review-queue:
+    get:
+      operationId: getComplianceReviewQueue
+      description: Requires COMPLIANCE_REVIEWER or ADMIN from the customer database.
+      responses:
+        '200':
+          description: Pending cases with minimal customer details
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/KycReviewCase' }
+        '401': { description: Missing or invalid session }
+        '403': { description: Current identity cannot review cases }
+        '503': { description: Profile persistence is disabled or unavailable }
+  /kyc/{caseId}/review:
+    post:
+      operationId: reviewKycCase
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - name: caseId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, version]
+              additionalProperties: false
+              properties:
+                decision: { type: string, enum: [APPROVE, NEEDS_INFORMATION, REJECT] }
+                note: { type: string, maxLength: 500 }
+                version: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: Review decision recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KycReviewCase' }
+        '400': { description: Invalid decision or review note }
+        '401': { description: Missing or invalid session }
+        '403': { description: Missing CSRF token or reviewer role }
+        '409': { description: Case has already changed or been reviewed }
+        '503': { description: Profile persistence is disabled or unavailable }
 components:
   parameters:
     CsrfHeader:
@@ -134,3 +222,23 @@ components:
         version: { type: integer, minimum: 0 }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    CustomerKycStatus:
+      type: object
+      required: [status, version, submissionCount, reviewerNote, submittedAt, reviewedAt]
+      properties:
+        status: { type: string, enum: [NOT_STARTED, PENDING_REVIEW, NEEDS_INFORMATION, APPROVED, REJECTED] }
+        version: { type: integer, minimum: 0 }
+        submissionCount: { type: integer, minimum: 0 }
+        reviewerNote: { type: string, nullable: true, maxLength: 500 }
+        submittedAt: { type: string, format: date-time, nullable: true }
+        reviewedAt: { type: string, format: date-time, nullable: true }
+    KycReviewCase:
+      type: object
+      required: [id, customerName, verifiedEmail, status, version, submittedAt]
+      properties:
+        id: { type: string, format: uuid }
+        customerName: { type: string }
+        verifiedEmail: { type: string, format: email }
+        status: { type: string, enum: [PENDING_REVIEW, NEEDS_INFORMATION, APPROVED, REJECTED] }
+        version: { type: integer, minimum: 0 }
+        submittedAt: { type: string, format: date-time }

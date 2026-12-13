@@ -36,7 +36,9 @@ class SecurityConfiguration {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/api/v1/platform/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/customers/me", "/api/v1/customers/csrf", "/api/v1/customers/admin/summary").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/customers/kyc/me", "/api/v1/customers/kyc/review-queue").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/customers/me").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/customers/kyc/me", "/api/v1/customers/kyc/*/review").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/v1/customers/me").authenticated()
                         .anyRequest().denyAll()).build();
     }
