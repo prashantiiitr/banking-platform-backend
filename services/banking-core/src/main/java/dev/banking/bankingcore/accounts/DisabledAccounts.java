@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @ConditionalOnProperty(name = "banking.accounts.enabled", havingValue = "false", matchIfMissing = true)
 class DisabledAccounts {
-    @RequestMapping("/api/v1/banking/accounts/**")
+    @RequestMapping("/api/v1/banking/**")
     ResponseEntity<Map<String, Object>> disabled() {
         return ResponseEntity.status(503).header("Cache-Control", "no-store")
                 .body(Map.of("status", 503, "detail", "Account storage is not available yet."));

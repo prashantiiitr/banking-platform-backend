@@ -1,6 +1,6 @@
 # Banking Platform Backend
 
-Five Java microservices in a Maven monorepo. The gateway includes Firebase-backed sessions, customer service supports persistent profiles, roles and simulated KYC, and banking core supports an INR demo account with balanced opening entries. These integrations remain disabled until configured. Transfers and cloud deployment remain future work. See [authentication](docs/authentication.md), [customer profiles](docs/customer-profiles.md), and [ledger setup](docs/ledger.md).
+Five Java microservices in a Maven monorepo. The gateway includes Firebase-backed sessions, customer service supports persistent profiles, roles and simulated KYC, and banking core supports INR demo accounts and internal transfers with balanced ledger entries. These integrations remain disabled until configured. External money movement and cloud deployment remain future work. See [authentication](docs/authentication.md), [customer profiles](docs/customer-profiles.md), and [ledger setup](docs/ledger.md).
 
 ## Requirements
 

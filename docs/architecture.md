@@ -4,7 +4,7 @@
 |---|---|---|
 | Gateway | API routing; coarse access controls | `/api/v1/platform/gateway` |
 | Customer | Firebase UID mapping, customer profiles, simulated KYC cases and audit events; beneficiaries remain future work | `/api/v1/platform/customer-service` |
-| Banking core | Demo account opening, journals/postings and balance projections; transfers and holds remain future work | `/api/v1/platform/banking-core` |
+| Banking core | Demo accounts, journals/postings, balance projections, beneficiaries, internal transfers and holds; reversals remain future work | `/api/v1/platform/banking-core` |
 | Notification | Delivery requests, inbox and delivery outcomes | `/api/v1/platform/notification-service` |
 | Reporting | Rebuildable projections and statements | `/api/v1/platform/reporting-service` |
 
@@ -17,7 +17,7 @@ Financial atomicity remains inside banking core. Transactional outbox + Kafka + 
 - Only GET health and platform metadata routes are allowed. All other requests are denied; CSRF protection remains enabled.
 - No passwords, service-account files or real customer data belong in Git, images or logs.
 - The Compose network is local development; internal services are not published to the host. Gateway is bound to loopback. Production TLS and service-to-service trust are later gates.
-- Firebase identity verification is implemented behind explicit configuration. Persistent customer profiles, database-backed roles and simulated KYC decisions are implemented in customer service. Banking core independently verifies the session cookie and checks eligibility through the customer service before account opening. Transfers, account freezes, transaction controls and staff role provisioning remain future work.
+- Firebase identity verification is implemented behind explicit configuration. Persistent customer profiles, database-backed roles and simulated KYC decisions are implemented in customer service. Banking core independently verifies the session cookie, checks eligibility through customer service before account opening, and resolves reviewer roles from customer service before transfer approval. External transfers, account freeze management, reconciliation and staff role provisioning remain future work.
 - Risks to test later: IDOR, staff privilege escalation, CSRF, replayed transfers, stale permissions, duplicate events and lost audit evidence.
 - Prefer independent authentication verification at each business service; do not trust user identity headers from the gateway without validation.
 

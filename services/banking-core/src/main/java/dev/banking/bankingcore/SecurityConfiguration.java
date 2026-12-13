@@ -42,6 +42,10 @@ class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/api/v1/platform/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/banking/accounts/me").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/banking/accounts/me").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/banking/beneficiaries", "/api/v1/banking/transfers/me", "/api/v1/banking/transfers/review-queue").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/banking/beneficiaries", "/api/v1/banking/transfers", "/api/v1/banking/transfers/*/decision").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/banking/loans/me", "/api/v1/banking/loans/review-queue").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/banking/loans/me", "/api/v1/banking/loans/*/decision", "/api/v1/banking/loans/*/installments/*/repayments").authenticated()
                         .anyRequest().denyAll()).build();
     }
 }

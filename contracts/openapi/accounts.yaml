@@ -4,11 +4,11 @@ info:
   version: 0.1.0
   description: Demo-only INR account opening and balance inquiry. No real money movement.
 servers:
-  - url: http://localhost:8080/api/v1/banking/accounts
+  - url: http://localhost:8080/api/v1/banking
 security:
   - SessionCookie: []
 paths:
-  /me:
+  /accounts/me:
     get:
       operationId: getMyDemoAccount
       responses:
@@ -39,6 +39,141 @@ paths:
         '403': { description: Verified email or approved simulated KYC is required }
         '409': { description: Idempotency conflict }
         '503': { description: Customer verification or account storage is unavailable }
+  /beneficiaries:
+    get:
+      operationId: listMyBeneficiaries
+      responses:
+        '200':
+          description: Beneficiaries owned by the signed-in customer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Beneficiary' }
+        '401': { description: Missing or invalid session }
+        '503': { description: Account storage is unavailable }
+    post:
+      operationId: addMyBeneficiary
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accountReference, nickname]
+              additionalProperties: false
+              properties:
+                accountReference: { type: string, pattern: '^DEMO-(?:[A-F0-9]{12}|[A-F0-9]{18})$' }
+                nickname: { type: string, minLength: 2, maxLength: 60 }
+      responses:
+        '201':
+          description: Beneficiary added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Beneficiary' }
+        '400': { description: Invalid account reference, nickname or self-beneficiary }
+        '401': { description: Missing or invalid session }
+        '403': { description: Active demo account is required }
+        '404': { description: Recipient account not found }
+        '409': { description: Recipient account cannot receive transfers or is already saved }
+  /transfers/me:
+    get:
+      operationId: listMyTransferReceipts
+      responses:
+        '200':
+          description: The most recent 50 sent and completed received transfers
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TransferReceipt' }
+        '401': { description: Missing or invalid session }
+        '404': { description: No account exists }
+  /transfers:
+    post:
+      operationId: createInternalTransfer
+      description: INR only. Amounts above INR 5,000 are held for an operations reviewer; per-transfer maximum INR 10,000 and UTC daily outbound maximum INR 20,000.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [beneficiaryId, amount]
+              additionalProperties: false
+              properties:
+                beneficiaryId: { type: string, format: uuid }
+                amount: { type: string, pattern: '^(?:0|[1-9][0-9]{0,7})\.[0-9]{2}$' }
+      responses:
+        '201':
+          description: Transfer completed immediately
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TransferReceipt' }
+        '202':
+          description: Funds reserved while an independent operations review is pending
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TransferReceipt' }
+        '400': { description: Invalid amount or beneficiary }
+        '401': { description: Missing or invalid session }
+        '403': { description: Customer account is not eligible to send transfers }
+        '409': { description: Insufficient available funds or idempotency conflict }
+        '429': { description: UTC daily outbound limit exceeded }
+        '503': { description: Transfer storage is unavailable }
+  /transfers/review-queue:
+    get:
+      operationId: listPendingTransferReviews
+      description: Requires OPERATIONS_OFFICER or ADMIN from the customer database.
+      responses:
+        '200':
+          description: Pending transfers for a reviewer
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/TransferReview' }
+        '401': { description: Missing or invalid session }
+        '403': { description: Reviewer role required }
+  /transfers/{transferId}/decision:
+    post:
+      operationId: decideTransfer
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - name: transferId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, version]
+              additionalProperties: false
+              properties:
+                decision: { type: string, enum: [APPROVE, REJECT] }
+                note: { type: string, maxLength: 300 }
+                version: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: Transfer decision recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TransferReview' }
+        '400': { description: Invalid decision or rejection note }
+        '401': { description: Missing or invalid session }
+        '403': { description: Reviewer role required or maker-checker separation violated }
+        '409': { description: Transfer has changed or is no longer pending }
 components:
   parameters:
     CsrfHeader:
@@ -53,12 +188,49 @@ components:
       name: __Host-banking_session
       description: The explicit local profile uses banking_session over local HTTP.
   schemas:
+    Beneficiary:
+      type: object
+      required: [id, nickname, accountReference, currency, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        nickname: { type: string }
+        accountReference: { type: string }
+        currency: { type: string, enum: [INR] }
+        status: { type: string, enum: [ACTIVE, INACTIVE] }
+        createdAt: { type: string, format: date-time }
+    TransferReceipt:
+      type: object
+      required: [id, receiptReference, direction, counterpartyReference, amount, currency, status, version, createdAt, completedAt]
+      properties:
+        id: { type: string, format: uuid }
+        receiptReference: { type: string, pattern: '^TRF-[A-F0-9]{18}$' }
+        direction: { type: string, enum: [SENT, RECEIVED] }
+        counterpartyReference: { type: string }
+        amount: { type: string, pattern: '^\d+\.\d{2}$' }
+        currency: { type: string, enum: [INR] }
+        status: { type: string, enum: [PENDING_APPROVAL, COMPLETED, REJECTED] }
+        version: { type: integer, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+        completedAt: { type: string, format: date-time, nullable: true }
+    TransferReview:
+      type: object
+      required: [id, receiptReference, senderReference, recipientReference, amount, currency, status, version, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        receiptReference: { type: string }
+        senderReference: { type: string }
+        recipientReference: { type: string }
+        amount: { type: string, pattern: '^\d+\.\d{2}$' }
+        currency: { type: string, enum: [INR] }
+        status: { type: string, enum: [PENDING_APPROVAL, COMPLETED, REJECTED] }
+        version: { type: integer, minimum: 0 }
+        createdAt: { type: string, format: date-time }
     AccountSummary:
       type: object
       required: [id, reference, currency, status, bookedBalance, availableBalance, version, openedAt]
       properties:
         id: { type: string, format: uuid }
-        reference: { type: string, pattern: '^DEMO-[A-F0-9]{12}$' }
+        reference: { type: string, pattern: '^DEMO-(?:[A-F0-9]{12}|[A-F0-9]{18})$' }
         currency: { type: string, enum: [INR] }
         status: { type: string, enum: [ACTIVE, FROZEN, CLOSED] }
         bookedBalance: { type: string, pattern: '^\d+\.\d{2}$' }

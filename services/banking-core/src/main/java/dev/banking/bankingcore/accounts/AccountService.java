@@ -1,5 +1,6 @@
 package dev.banking.bankingcore.accounts;
 
+import dev.banking.bankingcore.events.OutboxEventWriter;
 import dev.banking.security.IdentityProvider.Identity;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -18,15 +19,16 @@ public class AccountService {
     private static final String FINGERPRINT = "ef3ce2428e44fd1c4b4d52075f1c06258cefb1fe0c9030a5e4b8b06dffaa44b3";
     private static final BigDecimal OPENING_CREDIT = new BigDecimal("10000.00");
     private final JdbcClient jdbc;
+    private final OutboxEventWriter outbox;
 
-    public AccountService(JdbcClient jdbc) { this.jdbc = jdbc; }
+    public AccountService(JdbcClient jdbc, OutboxEventWriter outbox) { this.jdbc = jdbc; this.outbox = outbox; }
 
     @Transactional(readOnly = true)
     public AccountSummary findMine(Identity identity) {
-        return jdbc.sql("SELECT id, public_reference, currency, status, booked_balance, version, opened_at FROM banking.customer_accounts WHERE owner_uid = ?")
+        return jdbc.sql("SELECT a.id, a.public_reference, a.currency, a.status, a.booked_balance, a.booked_balance - COALESCE((SELECT SUM(h.amount) FROM banking.transfer_holds h WHERE h.account_id = a.id AND h.status = 'ACTIVE'), 0) AS available_balance, a.version, a.opened_at FROM banking.customer_accounts a WHERE a.owner_uid = ?")
                 .param(identity.uid()).query((rs, row) -> new AccountSummary(rs.getObject("id", UUID.class),
                         rs.getString("public_reference"), rs.getString("currency"), rs.getString("status"),
-                        money(rs.getBigDecimal("booked_balance")), money(rs.getBigDecimal("booked_balance")),
+                        money(rs.getBigDecimal("booked_balance")), money(rs.getBigDecimal("available_balance")),
                         rs.getLong("version"), rs.getTimestamp("opened_at").toInstant()))
                 .optional().orElseThrow(() -> new BankingFailure(404, "No account has been opened for this profile."));
     }
@@ -57,7 +59,7 @@ public class AccountService {
         UUID accountId = UUID.randomUUID();
         UUID liabilityLedgerId = UUID.randomUUID();
         UUID journalId = UUID.randomUUID();
-        String reference = "DEMO-" + accountId.toString().replace("-", "").substring(0, 12).toUpperCase(java.util.Locale.ROOT);
+        String reference = "DEMO-" + accountId.toString().replace("-", "").substring(0, 18).toUpperCase(java.util.Locale.ROOT);
         jdbc.sql("INSERT INTO banking.customer_accounts (id, owner_uid, public_reference, currency, status, booked_balance, version, opened_at) VALUES (?, ?, ?, 'INR', 'ACTIVE', 0.00, 0, ?)")
                 .params(accountId, identity.uid(), reference, Timestamp.from(now)).update();
         jdbc.sql("INSERT INTO banking.ledger_accounts (id, account_code, owner_account_id, account_type, normal_side, currency, created_at) VALUES (?, ?, ?, 'LIABILITY', 'CREDIT', 'INR', ?)")
@@ -80,14 +82,15 @@ public class AccountService {
                 .params(accountId, identity.uid(), OPERATION, idempotencyKey).update();
         jdbc.sql("INSERT INTO banking.audit_events (id, owner_uid, account_id, journal_id, action, occurred_at) VALUES (?, ?, ?, ?, 'DEMO_ACCOUNT_OPENED', ?)")
                 .params(UUID.randomUUID(), identity.uid(), accountId, journalId, Timestamp.from(now)).update();
+        outbox.appendAccountOpened(accountId, 1, reference, money(OPENING_CREDIT), "INR");
         return findById(accountId);
     }
 
     private AccountSummary findById(UUID id) {
-        return jdbc.sql("SELECT id, public_reference, currency, status, booked_balance, version, opened_at FROM banking.customer_accounts WHERE id = ?")
+        return jdbc.sql("SELECT a.id, a.public_reference, a.currency, a.status, a.booked_balance, a.booked_balance - COALESCE((SELECT SUM(h.amount) FROM banking.transfer_holds h WHERE h.account_id = a.id AND h.status = 'ACTIVE'), 0) AS available_balance, a.version, a.opened_at FROM banking.customer_accounts a WHERE a.id = ?")
                 .param(id).query((rs, row) -> new AccountSummary(rs.getObject("id", UUID.class),
                         rs.getString("public_reference"), rs.getString("currency"), rs.getString("status"),
-                        money(rs.getBigDecimal("booked_balance")), money(rs.getBigDecimal("booked_balance")),
+                        money(rs.getBigDecimal("booked_balance")), money(rs.getBigDecimal("available_balance")),
                         rs.getLong("version"), rs.getTimestamp("opened_at").toInstant())).single();
     }
 

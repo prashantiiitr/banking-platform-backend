@@ -18,4 +18,10 @@ Set `BANKING_DATA_ENABLED=true`, `BANKING_DATABASE_URL`, `BANKING_DATABASE_USER`
 
 The local Compose database currently creates a single development user. For a hardened deployment, provision separate customer and banking database users with access only to their service schema, and keep migration privileges separate from runtime privileges. Keep the database and Firebase credentials outside Git.
 
-The account schema has no transfer, hold, freeze administration, reversal, reconciliation, or outbox API yet. The opening journal is immutable through the application API; database permission separation and PostgreSQL acceptance checks remain deployment work. Do not treat the demo credit as real funds or this service as production banking software.
+## Internal transfers
+
+Customers can add another active demo account using its random demo reference, then send INR 1.00–10,000.00. A customer cannot add their own account. The UTC daily outbound limit is INR 20,000.00. Amounts above INR 5,000.00 are recorded as pending and reserve available balance in a hold; an `OPERATIONS_OFFICER` or `ADMIN` must decide. The reviewer must be a different Firebase identity from the transfer maker. Rejections release the hold, while approvals consume it and post the ledger movement.
+
+For each posting, banking core locks sender and recipient account rows in stable ID order, then checks status, available funds, currency, and the daily limit inside the transaction. It stores an idempotency fingerprint scoped to the sender and operation. A matching retry returns the saved result; using the same key with a different beneficiary or amount returns 409. Transfer completion, both liability postings, account projections, hold state, approval record, audit events, and receipt are committed together. Customers can view the latest 50 sent and completed received receipts.
+
+The app exposes no external payment rail or real money movement. Account freezes can block new transfers and approvals, but there is no staff freeze-management endpoint. Reversals, reconciliation, database privilege separation and live PostgreSQL acceptance remain outstanding. Do not treat demo balances as real funds or this service as production banking software.
