@@ -1,4 +1,4 @@
-package dev.banking.gateway.auth;
+package dev.banking.security;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -7,7 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
+
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -19,8 +19,9 @@ public class SessionAuthenticationFilter extends OncePerRequestFilter {
     }
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        // Only the current-user route needs a session today; business services remain deny-all.
-        return !request.getRequestURI().equals("/api/v1/auth/me");
+        // Verify the original cookie on each protected service, never forwarded identity headers.
+        return !(request.getRequestURI().equals("/api/v1/auth/me")
+                || request.getRequestURI().startsWith("/api/v1/customers/"));
     }
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
@@ -29,9 +30,9 @@ public class SessionAuthenticationFilter extends OncePerRequestFilter {
         if (cookie != null && !cookie.isBlank()) {
             try {
                 var identity = provider.verifySession(cookie);
-                // Privileged roles are never accepted from browser input or self-registration.
+                // Identity carries no application roles. Each service resolves its own authorization state.
                 var authentication = new UsernamePasswordAuthenticationToken(identity, null,
-                        List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER")));
+                        List.of());
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             } catch (AuthFailure failure) {
                 response.setStatus(failure.status());

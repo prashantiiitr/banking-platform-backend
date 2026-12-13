@@ -47,17 +47,16 @@ paths:
         - SessionCookie: []
       responses:
         '200':
-          description: Verified current identity; customer is the only role currently granted
+          description: Verified Firebase identity. Customer profile roles are returned by the customer service.
           content:
             application/json:
               schema:
                 type: object
-                required: [uid, email, emailVerified, role]
+                required: [uid, email, emailVerified]
                 properties:
                   uid: { type: string }
                   email: { type: string, nullable: true }
                   emailVerified: { type: boolean }
-                  role: { type: string, enum: [CUSTOMER] }
         '401': { description: Missing, expired, revoked or invalid session }
         '503': { description: Identity verification unavailable }
   /logout:

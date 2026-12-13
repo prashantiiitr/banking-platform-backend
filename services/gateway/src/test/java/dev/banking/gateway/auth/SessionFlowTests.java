@@ -1,5 +1,7 @@
 package dev.banking.gateway.auth;
 
+import dev.banking.security.*;
+
 import java.net.*;
 import java.net.http.*;
 import java.util.List;
@@ -34,13 +36,13 @@ class SessionFlowTests {
         assertThat(post("session", "{\"idToken\":\"valid\"}", null).statusCode()).isEqualTo(403);
     }
     @Test void anonymousCannotReadCurrentUser() throws Exception { assertThat(get("me").statusCode()).isEqualTo(401); }
-    @Test void loginReturnsHttpOnlyCookieAndOnlyCustomerRole() throws Exception {
+    @Test void loginReturnsIdentityWithoutAcceptingBrowserRoles() throws Exception {
         var response = post("session", "{\"idToken\":\"valid\",\"role\":\"ADMIN\"}", csrf());
         assertThat(response.statusCode()).isEqualTo(204);
         assertThat(response.headers().firstValue("Set-Cookie").orElseThrow()).contains("HttpOnly", "SameSite=Strict", "Max-Age=3600");
         var me = get("me");
         assertThat(me.statusCode()).isEqualTo(200);
-        assertThat(me.body()).contains("customer-1", "CUSTOMER").doesNotContain("ADMIN", "valid-cookie");
+        assertThat(me.body()).contains("customer-1").doesNotContain("ADMIN", "role", "valid-cookie");
         assertThat(me.headers().firstValue("Cache-Control").orElseThrow()).contains("no-store");
     }
     @Test void rejectsInvalidToken() throws Exception {

@@ -1,0 +1,136 @@
+openapi: 3.0.3
+info:
+  title: Banking customer profiles
+  version: 0.1.0
+  description: Customer profile API. Requires a verified server session; profile persistence is opt-in.
+servers:
+  - url: http://localhost:8080/api/v1/customers
+security:
+  - SessionCookie: []
+paths:
+  /csrf:
+    get:
+      operationId: getCustomerCsrfToken
+      responses:
+        '200':
+          description: Returns a CSRF token and sets its cookie. Do not cache.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, headerName]
+                properties:
+                  token: { type: string }
+                  headerName: { type: string, enum: [X-XSRF-TOKEN] }
+        '401': { description: Missing or invalid session }
+  /me:
+    get:
+      operationId: getMyCustomerProfile
+      responses:
+        '200':
+          description: Current profile and database-backed roles
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerProfile' }
+        '401': { description: Missing, expired, revoked or invalid session }
+        '404': { description: No profile exists for the verified identity }
+        '503': { description: Profile persistence is disabled or unavailable }
+    post:
+      operationId: createMyCustomerProfile
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName]
+              additionalProperties: false
+              properties:
+                displayName: { type: string, minLength: 2, maxLength: 100 }
+      responses:
+        '201':
+          description: Profile created with only the CUSTOMER role
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerProfile' }
+        '400': { description: Invalid request }
+        '401': { description: Missing, expired, revoked or invalid session }
+        '403': { description: Missing or invalid CSRF token }
+        '409': { description: A profile already exists for this identity }
+        '503': { description: Profile persistence is disabled or unavailable }
+    put:
+      operationId: updateMyCustomerProfile
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName, version]
+              additionalProperties: false
+              properties:
+                displayName: { type: string, minLength: 2, maxLength: 100 }
+                version: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: Profile updated and version incremented
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomerProfile' }
+        '400': { description: Invalid request }
+        '401': { description: Missing, expired, revoked or invalid session }
+        '403': { description: Missing or invalid CSRF token }
+        '409': { description: Profile version is stale or profile already exists }
+        '503': { description: Profile persistence is disabled or unavailable }
+  /admin/summary:
+    get:
+      operationId: getAdminCustomerSummary
+      description: Requires an ADMIN role from the customer database.
+      responses:
+        '200':
+          description: Aggregate customer count without personal information
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [customerCount]
+                properties:
+                  customerCount: { type: integer, format: int64, minimum: 0 }
+        '401': { description: Missing or invalid session }
+        '403': { description: Current identity does not have the ADMIN role }
+        '503': { description: Profile persistence is disabled or unavailable }
+components:
+  parameters:
+    CsrfHeader:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      schema: { type: string }
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-banking_session
+      description: The explicit local profile uses banking_session over local HTTP.
+  schemas:
+    CustomerProfile:
+      type: object
+      required: [id, displayName, email, roles, version, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string, minLength: 2, maxLength: 100 }
+        email: { type: string, format: email }
+        roles:
+          type: array
+          items:
+            type: string
+            enum: [CUSTOMER, OPERATIONS_OFFICER, COMPLIANCE_REVIEWER, AUDITOR, ADMIN]
+        version: { type: integer, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }

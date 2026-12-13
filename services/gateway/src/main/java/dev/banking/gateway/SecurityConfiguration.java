@@ -1,6 +1,6 @@
 package dev.banking.gateway;
 
-import dev.banking.gateway.auth.*;
+import dev.banking.security.*;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -14,6 +14,7 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
 @Configuration
+@org.springframework.context.annotation.Import({FirebaseIdentityProvider.class, SessionCookies.class})
 class SecurityConfiguration {
     @Bean
     UserDetailsService noLocalUsers() { return new InMemoryUserDetailsManager(); }
@@ -26,7 +27,7 @@ class SecurityConfiguration {
                 .csrf(config -> config.csrfTokenRepository(csrf)
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
                 .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, error) -> {
-                    response.setStatus(request.getRequestURI().equals("/api/v1/auth/me") ? 401 : 403);
+                    response.setStatus((request.getRequestURI().equals("/api/v1/auth/me") || request.getRequestURI().startsWith("/api/v1/customers/")) ? 401 : 403);
                     response.setContentType("application/problem+json");
                     response.setHeader("Cache-Control", "no-store");
                     response.getWriter().write("{\"title\":\"Authentication required\",\"status\":" + response.getStatus() + "}");
@@ -35,7 +36,9 @@ class SecurityConfiguration {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/api/v1/platform/**", "/api/v1/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/session", "/api/v1/auth/logout").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/me", "/api/v1/customers/me", "/api/v1/customers/csrf", "/api/v1/customers/admin/summary").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/customers/me").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/customers/me").authenticated()
                         .anyRequest().denyAll()).build();
     }
 }

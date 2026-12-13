@@ -1,5 +1,7 @@
 package dev.banking.gateway.auth;
 
+import dev.banking.security.*;
+
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import org.springframework.http.HttpHeaders;
@@ -17,7 +19,7 @@ public class AuthController {
         this.provider = provider; this.cookies = cookies;
     }
     public record LoginRequest(String idToken) {}
-    public record CurrentUser(String uid, String email, boolean emailVerified, String role) {}
+    public record CurrentUser(String uid, String email, boolean emailVerified) {}
 
     @GetMapping("/csrf")
     public ResponseEntity<Map<String, String>> csrf(CsrfToken token) {
@@ -38,7 +40,7 @@ public class AuthController {
     @GetMapping("/me")
     public ResponseEntity<CurrentUser> me(@AuthenticationPrincipal IdentityProvider.Identity identity) {
         return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store")
-                .body(new CurrentUser(identity.uid(), identity.email(), identity.emailVerified(), "CUSTOMER"));
+                .body(new CurrentUser(identity.uid(), identity.email(), identity.emailVerified()));
     }
 
     @PostMapping("/logout")

@@ -1,4 +1,4 @@
-package dev.banking.gateway.auth;
+package dev.banking.security;
 
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;

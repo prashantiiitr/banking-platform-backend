@@ -1,6 +1,6 @@
 # Banking Platform Backend
 
-Five Java microservices in a Maven monorepo. The gateway now includes Firebase-backed session endpoints; authentication is disabled until a project and credentials are configured. Customer persistence, banking transactions and cloud deployment are still pending. See [authentication](docs/authentication.md).
+Five Java microservices in a Maven monorepo. The gateway includes Firebase-backed sessions, and customer service supports persistent profiles and database-backed roles. Both integrations are disabled until configured. Banking transactions and cloud deployment remain future work. See [authentication](docs/authentication.md) and [customer profiles](docs/customer-profiles.md).
 
 ## Requirements
 
@@ -19,7 +19,7 @@ docker compose up --build -d --wait
 python3 scripts/smoke.py
 ```
 
-Gateway: http://localhost:8080. Only health and versioned foundation metadata are public; business URLs return 403 until identity integration is implemented. Internal services have no host port bindings in Compose.
+Gateway: http://localhost:8080. Only health and versioned foundation metadata are public by default. Customer profile routes require Firebase sessions; profile persistence remains disabled until `CUSTOMER_DATA_ENABLED=true` and PostgreSQL credentials are configured. Internal services have no host port bindings in Compose.
 
 Optional local PostgreSQL, Kafka and Redis:
 
@@ -42,8 +42,11 @@ Open http://localhost:3000. React and `/api` share one origin through Nginx. For
 ## Run one service without Docker
 
 ```sh
-./mvnw -pl services/banking-core spring-boot:run
+./mvnw -B -ntp verify
+java -jar services/customer-service/target/customer-service-0.1.0-SNAPSHOT.jar
 ```
+
+To enable real profiles, configure Firebase for both gateway and customer service, set the customer database variables, and activate the `local` profile for local HTTP. See [customer profile setup](docs/customer-profiles.md).
 
 Default ports: gateway 8080, customer 8081, banking core 8082, notification 8083, reporting 8084. Gateway upstreams can be overridden using `CUSTOMER_SERVICE_URL`, `BANKING_CORE_URL`, `NOTIFICATION_SERVICE_URL`, and `REPORTING_SERVICE_URL`.
 

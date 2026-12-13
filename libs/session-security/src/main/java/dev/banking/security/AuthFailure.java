@@ -1,4 +1,4 @@
-package dev.banking.gateway.auth;
+package dev.banking.security;
 
 public class AuthFailure extends RuntimeException {
     private final int status;

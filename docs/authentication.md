@@ -8,7 +8,7 @@ Default session cookies are Secure, HttpOnly, SameSite=Strict and use the `__Hos
 
 To connect a real Firebase project later, enable Email/Password and Google providers and configure authorized domains. Set `FIREBASE_AUTH_ENABLED=true`, `FIREBASE_PROJECT_ID` and `GOOGLE_APPLICATION_CREDENTIALS` to a private service-account file outside Git. The server remains safely disabled without that configuration. Firebase Auth Emulator bypasses are deliberately rejected in this implementation; tests use an injected provider fake confined to test code.
 
-The current-user response assigns only CUSTOMER. Staff roles and persistent customer/role mapping require the customer-service database model in the next coding milestone. There is no self-service admin grant. Business-service APIs remain deny-all; they must verify identity/ownership themselves before exposure.
+The current-user response contains only the verified Firebase identity. Customer profiles and roles belong to the customer service and its database; self-service registration can grant only CUSTOMER. Staff roles have no public assignment endpoint. The customer service independently verifies the original session cookie and applies CSRF protection to writes. Other business-service APIs remain deny-all until their own ownership checks are implemented.
 
 Logout clears this browser's cookie, including when it has expired. It does not invalidate a copied cookie on another device. All-device revocation and server-side session inventory are future work; current cookies expire after one hour and Firebase revocation is checked on `/me`.
 

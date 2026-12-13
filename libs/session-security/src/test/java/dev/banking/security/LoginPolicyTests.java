@@ -1,4 +1,4 @@
-package dev.banking.gateway.auth;
+package dev.banking.security;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;

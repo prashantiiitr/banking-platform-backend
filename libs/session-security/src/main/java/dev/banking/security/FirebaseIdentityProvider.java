@@ -1,4 +1,4 @@
-package dev.banking.gateway.auth;
+package dev.banking.security;
 
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.firebase.FirebaseApp;

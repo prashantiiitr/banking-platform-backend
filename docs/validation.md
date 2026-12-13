@@ -36,4 +36,8 @@ Infrastructure/Jenkins work deferred at the user's request. Authentication codin
 - Browser tests use intercepted server responses; Java HTTP tests inject a fake identity provider. The real Firebase adapter compiles, and real Firebase browser packages initialize together in a no-network contract test. No live Firebase account sign-in has been tested.
 - Both GitHub remotes still return Repository not found; no code was pushed.
 
+## Customer profile coding — 14 December 2026
+
+The `feature/customer-profiles` branch now includes persistent profile, role and audit tables; customer API endpoints; independent customer-service session verification; gateway routing; and the React profile form. Automated persistence coverage uses H2 in PostgreSQL compatibility mode, and browser coverage uses controlled API responses. Verify the actual PostgreSQL and Firebase integrations before treating those external dependencies as accepted. KYC, privileged-role provisioning, accounts, balances and transfers remain future coding work.
+
 Next coding milestone: persistent customer/role mapping and service-level identity propagation, followed by onboarding. First connect a Firebase project for a real-provider acceptance check when account setup is convenient. Docker, Jenkins enrollment and cloud hosting remain deferred, not completed.

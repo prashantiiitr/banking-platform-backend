@@ -1,4 +1,4 @@
-package dev.banking.gateway.auth;
+package dev.banking.security;
 
 public interface IdentityProvider {
     record Identity(String uid, String email, boolean emailVerified) {}
