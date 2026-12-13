@@ -7,7 +7,7 @@
   "required": ["eventId", "eventType", "schemaVersion", "aggregateId", "aggregateVersion", "occurredAt", "correlationId", "payload"],
   "properties": {
     "eventId": { "type": "string", "format": "uuid" },
-    "eventType": { "enum": ["ACCOUNT_OPENED", "TRANSFER_AWAITING_APPROVAL", "TRANSFER_COMPLETED", "TRANSFER_REJECTED", "LOAN_APPROVED", "LOAN_REJECTED", "LOAN_REPAYMENT_POSTED"] },
+    "eventType": { "enum": ["ACCOUNT_OPENED", "TRANSFER_AWAITING_APPROVAL", "TRANSFER_COMPLETED", "TRANSFER_REJECTED", "LOAN_APPROVED", "LOAN_REJECTED", "LOAN_REPAYMENT_POSTED", "SIMULATED_PAYMENT_REVIEW_REQUIRED", "SIMULATED_PAYMENT_SETTLED", "SIMULATED_PAYMENT_REJECTED"] },
     "schemaVersion": { "const": 1 },
     "aggregateId": { "type": "string", "minLength": 1, "maxLength": 128 },
     "aggregateVersion": { "type": "integer", "minimum": 0 },
@@ -43,6 +43,17 @@
             "amount": { "$ref": "#/$defs/money" },
             "currency": { "const": "INR" },
             "eventType": { "enum": ["LOAN_APPROVED", "LOAN_REJECTED", "LOAN_REPAYMENT_POSTED"] }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["paymentId", "receiptReference", "amount", "currency", "status"],
+          "properties": {
+            "paymentId": { "type": "string", "format": "uuid" },
+            "receiptReference": { "type": "string", "maxLength": 40 },
+            "amount": { "$ref": "#/$defs/money" },
+            "currency": { "const": "INR" },
+            "status": { "enum": ["PENDING_REVIEW", "SETTLED", "REJECTED"] }
           }
         }
       ]

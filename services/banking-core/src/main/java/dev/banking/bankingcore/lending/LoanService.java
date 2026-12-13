@@ -165,8 +165,8 @@ public class LoanService {
         BigDecimal principalPart = installment.principalDue().subtract(installment.principalPaid());
         BigDecimal interestPart = installment.interestDue().subtract(installment.interestPaid());
         BigDecimal total = principalPart.add(interestPart).setScale(2, RoundingMode.UNNECESSARY);
-        BigDecimal held = jdbc.sql("SELECT COALESCE(SUM(amount), 0.00) FROM banking.transfer_holds WHERE account_id = ? AND status = 'ACTIVE'")
-                .param(account.id()).query(BigDecimal.class).single();
+        BigDecimal held = jdbc.sql("SELECT COALESCE((SELECT SUM(amount) FROM banking.transfer_holds WHERE account_id = ? AND status = 'ACTIVE'), 0.00) + COALESCE((SELECT SUM(amount) FROM banking.simulated_payment_holds WHERE account_id = ? AND status = 'ACTIVE'), 0.00)")
+                .params(account.id(), account.id()).query(BigDecimal.class).single();
         BigDecimal available = account.bookedBalance().subtract(held);
         if (available.compareTo(total) < 0) throw new BankingFailure(409, "Available demo balance is too low to pay this installment.");
 

@@ -1,0 +1,97 @@
+openapi: 3.0.3
+info:
+  title: Simulated outbound payments and risk rules
+  version: 0.1.0
+  description: Demo only. No cheque is printed and no external payment provider is contacted.
+servers:
+  - url: http://localhost:8080/api/v1/banking/payments
+security:
+  - SessionCookie: []
+paths:
+  /me:
+    get:
+      operationId: listMySimulatedPayments
+      responses:
+        '200': { description: Customer's own payment history }
+        '401': { description: Session missing or expired }
+  /simulated:
+    post:
+      operationId: submitSimulatedPayment
+      description: Submits an external transfer or cheque simulation. An explainable rule score may reserve funds for independent operations review.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [channel, counterparty, amount]
+              properties:
+                channel: { type: string, enum: [EXTERNAL_TRANSFER, CHEQUE] }
+                counterparty: { type: string, minLength: 2, maxLength: 80 }
+                amount: { type: string, pattern: '^[0-9]{1,5}(\.[0-9]{1,2})?$' }
+      responses:
+        '201': { description: Low-risk external payment settled in the demo ledger }
+        '202': { description: Cheque clearance or risk review is pending; funds are reserved }
+        '400': { description: Invalid amount or counterparty }
+        '403': { description: Verified customer session required }
+        '409': { description: Insufficient available funds or conflicting idempotency reuse }
+  /review-queue:
+    get:
+      operationId: listPaymentsForReview
+      description: Requires database-assigned OPERATIONS_OFFICER or ADMIN role.
+      responses:
+        '200': { description: Pending simulated payments ranked by risk score }
+        '403': { description: Reviewer role required }
+  /risk-signals:
+    get:
+      operationId: listRuleBasedRiskSignals
+      description: Returns explainable amount, velocity, counterparty, and cheque rule signals; this is not a credit or fraud model.
+      responses:
+        '200': { description: Recent simulated risk signals; staff role required }
+        '403': { description: Reviewer role required }
+  /{paymentId}/decision:
+    post:
+      operationId: decideSimulatedPayment
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - name: paymentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision, version]
+              properties:
+                decision: { type: string, enum: [APPROVE, REJECT] }
+                note: { type: string, maxLength: 300 }
+                version: { type: integer, minimum: 0 }
+      responses:
+        '200': { description: Funds settled to the synthetic external clearing ledger or released after rejection }
+        '403': { description: Reviewer role required or maker attempted self-review }
+        '409': { description: Payment state changed or reservation missing }
+components:
+  parameters:
+    CsrfHeader:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      schema: { type: string }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-banking_session

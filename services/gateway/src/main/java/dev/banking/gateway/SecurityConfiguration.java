@@ -41,11 +41,13 @@ class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/v1/banking/accounts/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/banking/beneficiaries", "/api/v1/banking/transfers/me", "/api/v1/banking/transfers/review-queue").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/banking/loans/me", "/api/v1/banking/loans/review-queue").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/banking/payments/me", "/api/v1/banking/payments/review-queue", "/api/v1/banking/payments/risk-signals").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/customers/me").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/customers/kyc/me", "/api/v1/customers/kyc/*/review").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/banking/accounts/me").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/banking/beneficiaries", "/api/v1/banking/transfers", "/api/v1/banking/transfers/*/decision").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/banking/loans/me", "/api/v1/banking/loans/*/decision", "/api/v1/banking/loans/*/installments/*/repayments").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/banking/payments/simulated", "/api/v1/banking/payments/*/decision").authenticated()
                         .requestMatchers(HttpMethod.PUT, "/api/v1/customers/me").authenticated()
                         .anyRequest().denyAll()).build();
     }

@@ -67,8 +67,8 @@ public class TransferService {
                 .params(senderId, Timestamp.from(dayStart)).query(BigDecimal.class).single();
         if (sentToday.add(amount).compareTo(DAILY_LIMIT) > 0)
             throw new BankingFailure(429, "This transfer would exceed the daily demo limit of INR 20,000.00.");
-        BigDecimal held = jdbc.sql("SELECT COALESCE(SUM(amount), 0) FROM banking.transfer_holds WHERE account_id = ? AND status = 'ACTIVE'")
-                .param(senderId).query(BigDecimal.class).single();
+        BigDecimal held = jdbc.sql("SELECT COALESCE((SELECT SUM(amount) FROM banking.transfer_holds WHERE account_id = ? AND status = 'ACTIVE'), 0) + COALESCE((SELECT SUM(amount) FROM banking.simulated_payment_holds WHERE account_id = ? AND status = 'ACTIVE'), 0)")
+                .params(senderId, senderId).query(BigDecimal.class).single();
         BigDecimal available = sender.bookedBalance().subtract(held);
         if (available.compareTo(amount) < 0) throw new BankingFailure(409, "There is not enough available balance for this transfer.");
 

@@ -25,7 +25,7 @@ public class AccountService {
 
     @Transactional(readOnly = true)
     public AccountSummary findMine(Identity identity) {
-        return jdbc.sql("SELECT a.id, a.public_reference, a.currency, a.status, a.booked_balance, a.booked_balance - COALESCE((SELECT SUM(h.amount) FROM banking.transfer_holds h WHERE h.account_id = a.id AND h.status = 'ACTIVE'), 0) AS available_balance, a.version, a.opened_at FROM banking.customer_accounts a WHERE a.owner_uid = ?")
+        return jdbc.sql("SELECT a.id, a.public_reference, a.currency, a.status, a.booked_balance, a.booked_balance - COALESCE((SELECT SUM(h.amount) FROM banking.transfer_holds h WHERE h.account_id = a.id AND h.status = 'ACTIVE'), 0) - COALESCE((SELECT SUM(ph.amount) FROM banking.simulated_payment_holds ph WHERE ph.account_id = a.id AND ph.status = 'ACTIVE'), 0) AS available_balance, a.version, a.opened_at FROM banking.customer_accounts a WHERE a.owner_uid = ?")
                 .param(identity.uid()).query((rs, row) -> new AccountSummary(rs.getObject("id", UUID.class),
                         rs.getString("public_reference"), rs.getString("currency"), rs.getString("status"),
                         money(rs.getBigDecimal("booked_balance")), money(rs.getBigDecimal("available_balance")),
@@ -87,7 +87,7 @@ public class AccountService {
     }
 
     private AccountSummary findById(UUID id) {
-        return jdbc.sql("SELECT a.id, a.public_reference, a.currency, a.status, a.booked_balance, a.booked_balance - COALESCE((SELECT SUM(h.amount) FROM banking.transfer_holds h WHERE h.account_id = a.id AND h.status = 'ACTIVE'), 0) AS available_balance, a.version, a.opened_at FROM banking.customer_accounts a WHERE a.id = ?")
+        return jdbc.sql("SELECT a.id, a.public_reference, a.currency, a.status, a.booked_balance, a.booked_balance - COALESCE((SELECT SUM(h.amount) FROM banking.transfer_holds h WHERE h.account_id = a.id AND h.status = 'ACTIVE'), 0) - COALESCE((SELECT SUM(ph.amount) FROM banking.simulated_payment_holds ph WHERE ph.account_id = a.id AND ph.status = 'ACTIVE'), 0) AS available_balance, a.version, a.opened_at FROM banking.customer_accounts a WHERE a.id = ?")
                 .param(id).query((rs, row) -> new AccountSummary(rs.getObject("id", UUID.class),
                         rs.getString("public_reference"), rs.getString("currency"), rs.getString("status"),
                         money(rs.getBigDecimal("booked_balance")), money(rs.getBigDecimal("available_balance")),

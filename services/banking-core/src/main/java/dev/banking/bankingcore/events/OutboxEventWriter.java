@@ -68,6 +68,23 @@ public class OutboxEventWriter {
         return append(eventType, loanId.toString(), version, topic, payload);
     }
 
+    public UUID appendPaymentEvent(UUID paymentId, long version, String receiptReference,
+            String amount, String currency, String status) {
+        String type = switch (status) {
+            case "PENDING_REVIEW" -> "SIMULATED_PAYMENT_REVIEW_REQUIRED";
+            case "SETTLED" -> "SIMULATED_PAYMENT_SETTLED";
+            case "REJECTED" -> "SIMULATED_PAYMENT_REJECTED";
+            default -> throw new IllegalArgumentException("Unsupported simulated payment status");
+        };
+        ObjectNode payload = mapper.createObjectNode();
+        payload.put("paymentId", paymentId.toString());
+        payload.put("receiptReference", receiptReference);
+        payload.put("amount", amount);
+        payload.put("currency", currency);
+        payload.put("status", status);
+        return append(type, paymentId.toString(), version, paymentsTopic, payload);
+    }
+
     private UUID append(String eventType, String aggregateId, long aggregateVersion,
             String topic, ObjectNode payload) {
         Instant now = Instant.now();

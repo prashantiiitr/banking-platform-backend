@@ -15,7 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 @ConditionalOnProperty(name = "banking.notifications.enabled", havingValue = "true")
 public class NotificationEventService {
     private static final Set<String> SUPPORTED = Set.of("ACCOUNT_OPENED", "TRANSFER_AWAITING_APPROVAL",
-            "TRANSFER_COMPLETED", "TRANSFER_REJECTED", "LOAN_APPROVED", "LOAN_REJECTED", "LOAN_REPAYMENT_POSTED");
+            "TRANSFER_COMPLETED", "TRANSFER_REJECTED", "LOAN_APPROVED", "LOAN_REJECTED", "LOAN_REPAYMENT_POSTED",
+            "SIMULATED_PAYMENT_REVIEW_REQUIRED", "SIMULATED_PAYMENT_SETTLED", "SIMULATED_PAYMENT_REJECTED");
     private final JdbcClient jdbc;
     private final ObjectMapper mapper;
 
