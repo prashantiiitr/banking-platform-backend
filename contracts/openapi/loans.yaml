@@ -1,0 +1,198 @@
+openapi: 3.0.3
+info:
+  title: Synthetic demo loans
+  version: 0.1.0
+  description: No-cash learning simulation. Loan disbursements and repayments are internal ledger postings only.
+servers:
+  - url: http://localhost:8080/api/v1/banking/loans
+security:
+  - SessionCookie: []
+paths:
+  /me:
+    get:
+      operationId: listMyDemoLoans
+      responses:
+        '200':
+          description: Current and prior demo loan applications, schedules, and receipts
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/LoanSummary' }
+        '401': { description: Missing or invalid session }
+        '503': { description: Loan storage is disabled or unavailable }
+    post:
+      operationId: applyForDemoLoan
+      description: Requires approved simulated KYC and an active demo account. The fixed simulated APR is 6 percent; terms are 3 or 6 months and principal is INR 100.00 to INR 5,000.00.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [principal, termMonths]
+              properties:
+                principal: { type: string, pattern: '^[0-9]+(\.[0-9]{1,2})?$' }
+                termMonths: { type: integer, enum: [3, 6] }
+      responses:
+        '201':
+          description: Application submitted for an independent operations review
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoanSummary' }
+        '400': { description: Invalid principal or term }
+        '401': { description: Missing or invalid session }
+        '403': { description: Approved simulated KYC is required }
+        '409': { description: An active loan already exists or idempotency key conflicts }
+        '503': { description: Customer eligibility or loan storage is unavailable }
+  /review-queue:
+    get:
+      operationId: getDemoLoanReviewQueue
+      description: Requires a database-assigned OPERATIONS_OFFICER or ADMIN role.
+      responses:
+        '200':
+          description: Pending requests with minimal account details
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/LoanReviewItem' }
+        '401': { description: Missing or invalid session }
+        '403': { description: Reviewer role is required }
+        '503': { description: Customer permissions or loan storage are unavailable }
+  /{loanId}/decision:
+    post:
+      operationId: decideDemoLoanApplication
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - name: loanId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision, version]
+              properties:
+                decision: { type: string, enum: [APPROVE, REJECT] }
+                note: { type: string, maxLength: 300 }
+                version: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: Decision recorded; approval creates a balanced disbursement journal and schedule
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoanSummary' }
+        '400': { description: Invalid decision or review note }
+        '401': { description: Missing or invalid session }
+        '403': { description: Reviewer role is required or self-review was attempted }
+        '409': { description: Application version changed or account cannot receive funds }
+        '503': { description: Customer permissions or loan storage are unavailable }
+  /{loanId}/installments/{installmentNumber}/repayments:
+    post:
+      operationId: repayDemoLoanInstallment
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - name: loanId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: installmentNumber
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '201':
+          description: Full installment posted from available demo account balance
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RepaymentReceipt' }
+        '401': { description: Missing or invalid session }
+        '404': { description: Loan or installment not found }
+        '409': { description: Installment already paid or available balance is insufficient }
+        '503': { description: Loan storage is unavailable }
+components:
+  parameters:
+    CsrfHeader:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      schema: { type: string }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-banking_session
+      description: The explicit local profile uses banking_session over local HTTP.
+  schemas:
+    LoanSummary:
+      type: object
+      required: [id, status, principal, annualInterestBps, termMonths, scheduledPayment, outstandingPrincipal, totalRemaining, version, appliedAt, installments, receipts]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [PENDING_APPROVAL, ACTIVE, REJECTED, PAID] }
+        principal: { type: string, pattern: '^\d+\.\d{2}$' }
+        annualInterestBps: { type: integer, enum: [600] }
+        termMonths: { type: integer, enum: [3, 6] }
+        scheduledPayment: { type: string, pattern: '^\d+\.\d{2}$' }
+        outstandingPrincipal: { type: string, pattern: '^\d+\.\d{2}$' }
+        totalRemaining: { type: string, pattern: '^\d+\.\d{2}$' }
+        version: { type: integer, minimum: 0 }
+        reviewerNote: { type: string, nullable: true, maxLength: 300 }
+        appliedAt: { type: string, format: date-time }
+        reviewedAt: { type: string, format: date-time, nullable: true }
+        installments:
+          type: array
+          items: { $ref: '#/components/schemas/Installment' }
+        receipts:
+          type: array
+          items: { $ref: '#/components/schemas/RepaymentReceipt' }
+    LoanReviewItem:
+      type: object
+      required: [id, accountReference, principal, annualInterestBps, termMonths, scheduledPayment, version, appliedAt]
+      properties:
+        id: { type: string, format: uuid }
+        accountReference: { type: string }
+        principal: { type: string, pattern: '^\d+\.\d{2}$' }
+        annualInterestBps: { type: integer, enum: [600] }
+        termMonths: { type: integer, enum: [3, 6] }
+        scheduledPayment: { type: string, pattern: '^\d+\.\d{2}$' }
+        version: { type: integer, minimum: 0 }
+        appliedAt: { type: string, format: date-time }
+    Installment:
+      type: object
+      required: [number, dueDate, principalDue, interestDue, principalPaid, interestPaid, status]
+      properties:
+        number: { type: integer, minimum: 1 }
+        dueDate: { type: string, format: date }
+        principalDue: { type: string, pattern: '^\d+\.\d{2}$' }
+        interestDue: { type: string, pattern: '^\d+\.\d{2}$' }
+        principalPaid: { type: string, pattern: '^\d+\.\d{2}$' }
+        interestPaid: { type: string, pattern: '^\d+\.\d{2}$' }
+        status: { type: string, enum: [DUE, PAID] }
+    RepaymentReceipt:
+      type: object
+      required: [id, receiptReference, loanId, installmentNumber, principalComponent, interestComponent, amount, postedAt]
+      properties:
+        id: { type: string, format: uuid }
+        receiptReference: { type: string }
+        loanId: { type: string, format: uuid }
+        installmentNumber: { type: integer, minimum: 1 }
+        principalComponent: { type: string, pattern: '^\d+\.\d{2}$' }
+        interestComponent: { type: string, pattern: '^\d+\.\d{2}$' }
+        amount: { type: string, pattern: '^\d+\.\d{2}$' }
+        postedAt: { type: string, format: date-time }
